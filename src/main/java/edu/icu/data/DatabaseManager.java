@@ -84,14 +84,31 @@ public class DatabaseManager {
         List<Student> results = new ArrayList<>();
         String trimmed = (query == null) ? "" : query.trim();
 
+        // [BUG FIX] Invalid / Empty Lookup Input Issue (empty input)
+        // Problem: blank input still ran the query and then fell through to the fake "Default Student" below.
+        if (trimmed.isEmpty()) {
+            return results;
+        }
+
+        // [BUG FIX] Major: Multi-Candidate Lookup
+        // Problem:  Because of the LIMIT 1, result was cut into a single row, so students with a same name were never all returned
+        // For this reason, disambiguation prompt in Main not appear.
+        // String sql = """
+        //     SELECT student_id, first_name, last_name, email, section, ref_image_path
+        //     FROM students
+        //     WHERE LOWER(student_id) = LOWER(?)
+        //        OR LOWER(first_name) = LOWER(?)
+        //        OR last_name = ?
+        //        OR LOWER(email) = LOWER(?)
+        //     LIMIT 1;
+        //     """;
         String sql = """
             SELECT student_id, first_name, last_name, email, section, ref_image_path
             FROM students
             WHERE LOWER(student_id) = LOWER(?)
                OR LOWER(first_name) = LOWER(?)
                OR last_name = ?
-               OR LOWER(email) = LOWER(?)
-            LIMIT 1;
+               OR LOWER(email) = LOWER(?);
             """;
 
         try (Connection conn = DriverManager.getConnection(dbUrl);
@@ -117,9 +134,12 @@ public class DatabaseManager {
             throw new RuntimeException("Error querying student records: " + e.getMessage(), e);
         }
 
-        if (results.isEmpty()) {
-            results.add(new Student("0000", "Default", "Student", "unassigned@university.edu", "GEN-000", ""));
-        }
+        // [BUG FIX] Major: Invalid / Empty Lookup Input Issue (unknown identifier)
+        // Problem: when nothing matched, 0000 Default Student was added, so Main never showed NO MATCH
+        // and default student was logged even though this student is not on the roster.
+        // if (results.isEmpty()) {
+        //     results.add(new Student("0000", "Default", "Student", "unassigned@university.edu", "GEN-000", ""));
+        // }
 
         return results;
     }
