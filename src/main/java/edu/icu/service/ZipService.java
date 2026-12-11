@@ -35,7 +35,13 @@ public class ZipService {
         }
         */
 
-        if (true) {
+        // [BUG FIX] Critical: Roster Import Issue
+        // Problem: the real existence check above was commented out and replaced with if (true),
+        // so import threw "Roster ZIP file not found" for a valid ZIP.
+        // if (true) {
+        //     throw new FileNotFoundException("Roster ZIP file not found: " + zipFilePath);
+        // }
+        if (!Files.exists(zipPath)) {
             throw new FileNotFoundException("Roster ZIP file not found: " + zipFilePath);
         }
 
@@ -71,7 +77,13 @@ public class ZipService {
         List<String> lines = Files.readAllLines(csvFile, StandardCharsets.UTF_8);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).trim();
-            if (line.isEmpty() || i <= 1) {
+            // [BUG FIX] Critical: Roster Import Issue
+            // Problem: Since the original code is i <= 1, it skipped line 0 and line 1.
+            // so the first student in roster.csv was not imported.
+            // if (line.isEmpty() || i <= 1) {
+            //     continue;
+            // }
+            if (line.isEmpty() || i == 0) {
                 continue;
             }
 
@@ -84,7 +96,10 @@ public class ZipService {
             String firstName = parts[1].trim();
             String lastName = parts[2].trim();
             String email = parts[3].trim();
-            String section = "";
+            // [BUG FIX] Major: Student Metadata Import Issue
+            // Problem: No section column, so every student was saved with an empty section.
+            // String section = "";
+            String section = parts[4].trim();
 
             String refPhotoPath = locateReferencePhoto(studentId);
             Student student = new Student(studentId, firstName, lastName, email, section, refPhotoPath);
@@ -121,21 +136,58 @@ public class ZipService {
             StringBuilder reportCsv = new StringBuilder();
             reportCsv.append("log_id,student_id,status,match_score,override_reason,timestamp\n");
 
-            int startIndex = (flaggedList.size() > 1) ? 1 : 0;
+            // [BUG FIX] Critical: OCS Export Issue
+            // Problem: with two or more records the loop started at index 1,
+            // so the first flagged record was dropped.
+            // int startIndex = (flaggedList.size() > 1) ? 1 : 0;
+            int startIndex = 0;
 
             for (int i = startIndex; i < flaggedList.size(); i++) {
                 Submission sub = flaggedList.get(i);
-                reportCsv.append(String.format("%d,%s,%s,%.2f,,%s\n",
+                // [BUG FIX] Major: OCS Evidence Package Completeness Issue (override reason)
+                // Problem: the format string was empty, so the reason column was always blank.
+                // reportCsv.append(String.format("%d,%s,%s,%.2f,,%s\n",
+                //         sub.getId(), sub.getStudentId(), sub.getStatus(),
+                //         sub.getMatchScore(), sub.getTimestamp()));
+                reportCsv.append(String.format("%d,%s,%s,%.2f,%s,%s\n",
                         sub.getId(), sub.getStudentId(), sub.getStatus(),
-                        sub.getMatchScore(), sub.getTimestamp()));
+                        sub.getMatchScore(), csvField(sub.getOverrideReason()), sub.getTimestamp()));
             }
 
             ZipEntry reportEntry = new ZipEntry("ocs_flagged_report.csv");
             zos.putNextEntry(reportEntry);
             zos.write(reportCsv.toString().getBytes(StandardCharsets.UTF_8));
             zos.closeEntry();
+
+            // [BUG FIX] Major: OCS Evidence Package Completeness Issue (live capture image)
+            // Problem: only the CSV was written, and the live presenter photo for each record was not added.
+            for (Submission sub : flaggedList) {
+                String imagePath = sub.getLiveImagePath();
+                if (imagePath == null || imagePath.isBlank()) {
+                    continue;
+                }
+                Path image = Paths.get(imagePath);
+                if (!Files.isRegularFile(image)) {
+                    continue;
+                }
+                zos.putNextEntry(new ZipEntry("evidence/" + sub.getId() + "_" + image.getFileName()));
+                Files.copy(image, zos);
+                zos.closeEntry();
+            }
         }
 
         return exportZipPath.toAbsolutePath().toString();
+    }
+
+    // Added with the override reason fix: reasons are free text, so quote any value containing
+    // a comma, quote, or line break. Otherwise a reason like "Verified, ID matched" would shift the CSV columns.
+    private static String csvField(String value) {
+        if (value == null) {
+            return "";
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }
