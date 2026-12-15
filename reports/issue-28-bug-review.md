@@ -2,7 +2,8 @@
 
 **Prepared by:** Liibaan (Liibon)
 **Date tested:** 2026-12-15 (America/Chicago)
-**Commit tested:** `51f04490088179fee42a8bb59efaa2451389f1cb` (main)
+**Application commit reviewed:** `51f04490088179fee42a8bb59efaa2451389f1cb` (main)
+**JUnit suite tested:** `a043fe4905953a2f4f5c16bfff10467150ecb8a5` (PR #30)
 **Related task:** #28 Find Bugs (Minor) In Each file
 
 The four requested candidates were checked against the team's [Assignment 2 SRS](https://docs.google.com/document/d/1BHEnNGYUI7RZgKSe9qkLHqCZQ0aFRGMoH6FPc2J7WiM/edit) and reproduced on the unchanged application. The table distinguishes observed behavior from the recommended severity. The project's `TESTING_GUIDE.md` defines Minor as cosmetic or edge-case formatting, Major as a broken core requirement, and Critical as a crash or data loss.
@@ -25,14 +26,16 @@ No new cosmetic SRS violation was established by these four checks. The timestam
 | Maven | Apache Maven 3.9.9 |
 | Test framework | JUnit Jupiter 5.14.5, Surefire 3.6.1 |
 | Execution | Terminal; isolated working directories and synthetic student data |
-| Existing suite | 13 tests, 13 passed, 0 failures, 0 errors, 0 skipped |
+| Latest JUnit suite | 16 tests, 13 passed, 3 failures, 0 errors, 0 skipped |
 
-The existing suite covers roster import, student lookup, intake/manual override, and OCS export. The separate [reproduction script](reproduce-issue28.py) exercises the score boundary, text-file handling, export collision, and timestamp display. Its observations are separate from the 13 JUnit results. Application code and existing tests were unchanged.
+The original 13 test cases still pass. Three added JUnit cases now identify the threshold, text-photo, and export defects with failing assertions. The execution report records [each new result](test-execution-report.md#latest-junit-defect-tests). The separate [reproduction script](reproduce-issue28.py) remains available for CLI observations, including timestamp display. Application code and the original 13 test cases are unchanged.
 
 ## C28-01: Score equal to the threshold is rejected
 
 **Severity:** Major.
 **Requirement:** `SPEC-AO-02-01`. The alert condition is a result below the configured threshold. Equality does not satisfy that condition; the expected boundary behavior is acceptance. The incorrect “below” explanation also affects the clarity required by `SPEC-USE-01-01`.
+
+**JUnit test:** `ImageMatchServiceTest.scoreEqualToThresholdIsAccepted` fails on the current implementation.
 
 **Code:** `src/main/java/edu/icu/service/ImageMatchService.java:57` uses `score > MATCH_THRESHOLD`; the rejection message is at `src/main/java/edu/icu/Main.java:136`.
 
@@ -64,6 +67,8 @@ The database recorded `match_score = 0.75` and `status = FLAGGED`.
 **Recommended severity:** Major. Importing an unsupported extension alone might be treated as a small validation issue, but the reproduced result also permits acceptance without image data.
 
 **Requirements:** `SPEC-DEP-02-02` concerns official student reference photographs linked to student IDs; `SPEC-ENG-02-01` concerns comparing a live image with an official reference photo. Neither requirement specifies a filename-extension allowlist. This report concerns confirmed plain-text content being treated as photographic input, rather than the extension alone. `ZipService` also documents JPG/PNG input in its import method comment.
+
+**JUnit test:** `ZipServiceImportTest.textFileIsNotUsedAsReferencePhoto` fails on the stored `.txt` path.
 
 **Code:** `src/main/java/edu/icu/service/ZipService.java:114` includes `.txt` in the reference-photo extensions. `ImageMatchService.computeSimilarityScore` reads file bytes and returns 1.0 for identical content without validating image content.
 
@@ -99,6 +104,8 @@ The database recorded `match_score = 1.0` and `status = ACCEPTED`.
 **Recommended severity:** Major, subject to team triage. A completed export file is silently replaced. If an earlier package holds the only copy of evidence that becomes unavailable, the project's data-loss criterion would justify Critical severity. The reproduction establishes replacement of the ZIP snapshot; it does not establish loss of the source database or destruction of captured image bytes.
 
 **Related requirements:** `SPEC-INS-07-01` and `SPEC-OCS-02-01` concern evidence-package and timestamped case-summary export. `SPEC-OCS-UB-01-03` additionally protects packaged image evidence, but this reproduction uses CSV-only packages and does not independently demonstrate image-evidence destruction. The SRS does not explicitly prescribe a unique-filename scheme.
+
+**JUnit test:** `ZipServiceExportTest.sameSecondExportsPreserveEarlierArchive` fails because the first archive changes from IDs `[1]` to `[1, 2]`.
 
 **Code:** `src/main/java/edu/icu/service/ZipService.java:132` formats filenames to whole seconds. Line 135 opens the destination with `FileOutputStream`, which replaces existing contents without a collision check or warning.
 
@@ -148,10 +155,12 @@ Time: 2026-12-15T10:01:07.839474
 From the repository root, with Java 17 or 21, Maven, and Python 3 installed:
 
 ```bash
-mvn test
+mvn test "-Dmaven.test.failure.ignore=true"
 mvn dependency:build-classpath "-Dmdep.outputFile=target/dependency-classpath.txt"
 python3 reports/reproduce-issue28.py
 ```
+
+The three JUnit failures are expected while the defects remain. The ignore flag above allows the commands to continue; it does not change Surefire results.
 
 The script writes `target/issue28-evidence/observations.json`, CLI transcripts, synthetic input files, SQLite databases, and the saved first ZIP snapshot. It refuses to reuse an existing evidence directory. For a later run, choose a new location:
 
