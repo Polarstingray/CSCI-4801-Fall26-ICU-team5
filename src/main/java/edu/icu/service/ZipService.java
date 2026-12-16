@@ -91,8 +91,9 @@ public class ZipService {
             // [BUG FIX] Major: Silently Skipped Roster Rows (#22)
             // Problem: a row with fewer than 5 fields is dropped without telling the operator,
             // so the student is missing from the roster (SPEC-MNT-02-02).
-            // Not fixed yet. Failing test: MainIntakeFlowTest.rosterImportReportsSkippedRows
+            // Fix: print the line number of each skipped row.
             if (parts.length < 5) {
+                System.out.println("WARNING: Skipped roster line " + (i + 1) + " (fewer than 5 fields).");
                 continue;
             }
 
