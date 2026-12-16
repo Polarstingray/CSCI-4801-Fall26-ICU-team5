@@ -18,6 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -91,6 +93,20 @@ class MainIntakeFlowTest {
                 .anyMatch(s -> s.getStudentId().equals("1002") && s.getStatus().equals("ACCEPTED"));
         assertTrue(accepted,
                 "Retrying with a valid image should continue the intake.\nConsole output:\n" + console);
+    }
+
+    // Major: Silently Skipped Roster Rows (#22)
+    @Test
+    void rosterImportReportsSkippedRows() throws IOException {
+        Path roster = tempDir.resolve("roster.zip");
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(roster))) {
+            zos.putNextEntry(new ZipEntry("roster.csv"));
+            // Line 2 has no section, so student 1004 cannot be imported.
+            zos.write("id,first,last,email,section\n1004,Diana,Prince,d@university.edu\n".getBytes(StandardCharsets.UTF_8));
+        }
+        String console = runMain("1", roster.toString(), "5").toLowerCase();
+        assertTrue(console.contains("line 2") || console.contains("1004"),
+                "The skipped roster row was not reported.\nConsole output:\n" + console);
     }
 
     // Feeds each line to Main and returns everything that Main printed.
