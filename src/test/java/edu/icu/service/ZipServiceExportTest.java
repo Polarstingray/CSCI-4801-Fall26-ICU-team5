@@ -66,6 +66,25 @@ class ZipServiceExportTest {
                 "Expected the live capture image in the export. Entries found: " + entryNames);
     }
 
+    // Minor: OCS Export Overwrite Issue (SPEC-OCS-UB-01-03)
+    // File names only go down to the second, so two quick exports share a name.
+    @Test
+    void sameSecondExportsPreserveEarlierArchive() throws Exception {
+        int first = db.logSubmission("1001", "FLAGGED", 0.10, "Operator declined override", null);
+        waitForNextSecond();
+        Path firstExport = export();
+        db.logSubmission("1002", "FLAGGED", 0.20, "Operator declined override", null);
+        export();
+
+        List<String> firstExportIds = reportRows(firstExport).stream().map(row -> row[0]).toList();
+        assertEquals(List.of(String.valueOf(first)), firstExportIds);
+    }
+
+    // Starting right after a new second keeps both exports inside the same one.
+    private static void waitForNextSecond() throws InterruptedException {
+        Thread.sleep(1000 - System.currentTimeMillis() % 1000);
+    }
+
     private Path export() throws IOException {
         return Path.of(zipService.exportOcsPackage(tempDir.resolve("ocs_exports").toString()));
     }

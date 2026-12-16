@@ -69,6 +69,22 @@ class ZipServiceImportTest {
         assertFalse(bob.getRefImagePath().isEmpty(), "Reference photo should be linked to the student");
     }
 
+    // Minor: Reference Photo File Type Issue (SPEC-DEP-02-02)
+    @Test
+    void textFileIsNotUsedAsReferencePhoto() throws IOException {
+        Path zip = tempDir.resolve("text_photo.zip");
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip))) {
+            zos.putNextEntry(new ZipEntry("roster.csv"));
+            zos.write(ROSTER_CSV.getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new ZipEntry("photos/1001.txt"));
+            zos.write("not a photo".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        zipService.importRosterZip(zip.toString());
+        assertEquals("", findOne("1001").getRefImagePath());
+    }
+
     private Student findOne(String studentId) {
         List<Student> results = db.findStudentsByIdentifier(studentId);
         assertEquals(1, results.size());
