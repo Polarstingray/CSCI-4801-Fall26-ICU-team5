@@ -1,13 +1,13 @@
 # Bug Review for #28
 
-Defects found by running the prototype against the SRS. Each one has a JUnit test that fails until the bug is fixed.
+Defects found by running the prototype against the SRS. Each one has a JUnit test that fails until the bug is fixed. Bugs 1 to 3 are now fixed, and bug 4 is still open. The steps and output below are from before the fixes (`0104dcd`).
 
-| Bug | Severity | Requirement | Test |
-|---|---|---|---|
-| 1. Score equal to the threshold is flagged | Minor | SPEC-AO-02-01 | `ImageMatchServiceTest.scoreEqualToThresholdIsAccepted` |
-| 2. Text file is used as a reference photo | Minor | SPEC-DEP-02-02 | `ZipServiceImportTest.textFileIsNotUsedAsReferencePhoto` |
-| 3. Second export in the same second replaces the first | Minor | SPEC-OCS-UB-01-03 | `ZipServiceExportTest.sameSecondExportsPreserveEarlierArchive` |
-| 4. Same student can be accepted twice (#26) | Major | SPEC-STU-UB-01-01 | `MainIntakeFlowTest.secondSubmissionFromSameStudentIsNotAccepted` |
+| Bug | Severity | Requirement | Test | Status |
+|---|---|---|---|---|
+| 1. Score equal to the threshold is flagged | Minor | SPEC-AO-02-01 | `ImageMatchServiceTest.scoreEqualToThresholdIsAccepted` | Fixed |
+| 2. Text file is used as a reference photo | Minor | SPEC-DEP-02-02 | `ZipServiceImportTest.textFileIsNotUsedAsReferencePhoto` | Fixed |
+| 3. Second export in the same second replaces the first | Minor | SPEC-OCS-UB-01-03 | `ZipServiceExportTest.sameSecondExportsPreserveEarlierArchive` | Fixed |
+| 4. Same student can be accepted twice (#26) | Major | SPEC-STU-UB-01-01 | `MainIntakeFlowTest.secondSubmissionFromSameStudentIsNotAccepted` | Open |
 
 **Environment:** macOS 15.3.2, Oracle JDK 21.0.1, terminal
 
