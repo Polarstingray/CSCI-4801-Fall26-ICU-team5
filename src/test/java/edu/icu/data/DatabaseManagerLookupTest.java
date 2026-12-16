@@ -40,6 +40,12 @@ class DatabaseManagerLookupTest {
         assertEquals(List.of("1001", "1002"), idsFor("Smith"));
     }
 
+    // Minor: Case-Sensitive Last Name Lookup (#24)
+    @Test
+    void lastNameLookupIgnoresCase() {
+        assertEquals(List.of("1003"), idsFor("brown"), "Last name search should ignore case.");
+    }
+
     // Major: Invalid / Empty Lookup Input Issue
     @Test
     void unknownIdentifierReturnsNoStudents() {

@@ -102,6 +102,10 @@ public class DatabaseManager {
         //        OR LOWER(email) = LOWER(?)
         //     LIMIT 1;
         //     """;
+        // [BUG FIX] Minor: Case-Sensitive Last Name Lookup (#24)
+        // Problem: ID, first name, and email are compared with LOWER(), but last_name is not,
+        // so searching "smith" does not find "Smith".
+        // Not fixed yet. Failing test: DatabaseManagerLookupTest.lastNameLookupIgnoresCase
         String sql = """
             SELECT student_id, first_name, last_name, email, section, ref_image_path
             FROM students

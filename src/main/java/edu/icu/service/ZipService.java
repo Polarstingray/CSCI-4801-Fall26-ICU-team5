@@ -88,6 +88,10 @@ public class ZipService {
             }
 
             String[] parts = line.split(",");
+            // [BUG FIX] Major: Silently Skipped Roster Rows (#22)
+            // Problem: a row with fewer than 5 fields is dropped without telling the operator,
+            // so the student is missing from the roster (SPEC-MNT-02-02).
+            // Not fixed yet. Failing test: MainIntakeFlowTest.rosterImportReportsSkippedRows
             if (parts.length < 5) {
                 continue;
             }
