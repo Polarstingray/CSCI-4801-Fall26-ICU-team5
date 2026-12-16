@@ -116,7 +116,12 @@ public class ZipService {
     }
 
     private String locateReferencePhoto(String studentId) {
-        String[] extensions = {".jpg", ".jpeg", ".png", ".txt"};
+        // [BUG FIX] Bonus: Plain Text Accepted as Reference Photo (#28)
+        // Problem: ".txt" was an accepted photo extension, so a text file could be stored as a
+        // student's reference photo and score 1.00 against identical text (SPEC-DEP-02-02, SPEC-ENG-02-01).
+        // Fix: only accept image extensions.
+        // String[] extensions = {".jpg", ".jpeg", ".png", ".txt"};
+        String[] extensions = {".jpg", ".jpeg", ".png"};
         for (String ext : extensions) {
             Path candidate = extractedStorageDir.resolve("photos").resolve(studentId + ext);
             if (Files.exists(candidate)) {
@@ -135,9 +140,20 @@ public class ZipService {
         Files.createDirectories(outFolder);
 
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        Path exportZipPath = outFolder.resolve("OCS_Evidence_Export_" + timestamp + ".zip");
+        // [BUG FIX] Bonus: Same-Second Export Overwrites Earlier Package (#28)
+        // Problem: the file name only had 1-second precision and FileOutputStream replaced an existing file,
+        // so a second export in the same second silently overwrote the first evidence package (SPEC-OCS-UB-01-03).
+        // Fix: add a _2, _3, ... suffix when the name is taken, and open with CREATE_NEW so an existing file is never replaced.
+        // Path exportZipPath = outFolder.resolve("OCS_Evidence_Export_" + timestamp + ".zip");
+        // try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(exportZipPath.toFile()))) {
+        String baseName = "OCS_Evidence_Export_" + timestamp;
+        Path exportZipPath = outFolder.resolve(baseName + ".zip");
+        for (int n = 2; Files.exists(exportZipPath); n++) {
+            exportZipPath = outFolder.resolve(baseName + "_" + n + ".zip");
+        }
 
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(exportZipPath.toFile()))) {
+        try (ZipOutputStream zos = new ZipOutputStream(
+                Files.newOutputStream(exportZipPath, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))) {
             StringBuilder reportCsv = new StringBuilder();
             reportCsv.append("log_id,student_id,status,match_score,override_reason,timestamp\n");
 

@@ -54,6 +54,11 @@ public class ImageMatchService {
     }
 
     public boolean isMatchPassed(double score) {
-        return score > MATCH_THRESHOLD;
+        // [BUG FIX] Bonus: Score Equal to Threshold Is Flagged (#28)
+        // Problem: a score of exactly 0.75 was flagged as "below threshold",
+        // but only results that fall below the threshold should be flagged (SPEC-AO-02-01, SPEC-INS-01-01).
+        // Fix: accept scores equal to the threshold.
+        // return score > MATCH_THRESHOLD;
+        return score >= MATCH_THRESHOLD;
     }
 }
