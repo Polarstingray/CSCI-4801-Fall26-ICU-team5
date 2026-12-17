@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -107,6 +108,18 @@ class MainIntakeFlowTest {
         String console = runMain("1", roster.toString(), "5").toLowerCase();
         assertTrue(console.contains("line 2") || console.contains("1004"),
                 "The skipped roster row was not reported.\nConsole output:\n" + console);
+    }
+
+    // Major: Duplicate Submission Issue (#26, SPEC-STU-UB-01-01)
+    @Test
+    void secondSubmissionFromSameStudentIsNotAccepted() {
+        String capture = matchingCapture.toString();
+        String console = runMain("2", "1002", capture, "2", "1002", capture, "5", "5");
+        long accepted = submissions().stream()
+                .filter(s -> s.getStudentId().equals("1002") && s.getStatus().equals("ACCEPTED"))
+                .count();
+        assertEquals(1, accepted,
+                "The same student was accepted more than once.\nConsole output:\n" + console);
     }
 
     // Feeds each line to Main and returns everything that Main printed.

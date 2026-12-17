@@ -69,23 +69,20 @@ class ZipServiceImportTest {
         assertFalse(bob.getRefImagePath().isEmpty(), "Reference photo should be linked to the student");
     }
 
-    // #28: SPEC-DEP-02-02 requires reference photographs, not plain text files.
+    // Minor: Reference Photo File Type Issue (SPEC-DEP-02-02)
     @Test
     void textFileIsNotUsedAsReferencePhoto() throws IOException {
-        Path textPhotoRoster = tempDir.resolve("text-photo-roster.zip");
-        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(textPhotoRoster))) {
+        Path zip = tempDir.resolve("text_photo.zip");
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip))) {
             zos.putNextEntry(new ZipEntry("roster.csv"));
             zos.write(ROSTER_CSV.getBytes(StandardCharsets.UTF_8));
             zos.closeEntry();
             zos.putNextEntry(new ZipEntry("photos/1001.txt"));
-            zos.write("This is plain text, not a student photograph.\n".getBytes(StandardCharsets.UTF_8));
+            zos.write("not a photo".getBytes(StandardCharsets.UTF_8));
             zos.closeEntry();
         }
-
-        zipService.importRosterZip(textPhotoRoster.toString());
-
-        assertEquals("", findOne("1001").getRefImagePath(),
-                "A plain text file must not be stored as a student's reference photo.");
+        zipService.importRosterZip(zip.toString());
+        assertEquals("", findOne("1001").getRefImagePath());
     }
 
     private Student findOne(String studentId) {
