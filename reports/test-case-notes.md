@@ -3,7 +3,7 @@
 Source material for the test case documentation. Each block below has the fields the document needs; copy them into the final format.
 
 **Spec:** System Requirements Specification (SRS), I-C-U, team Assignment 2 version (26-page PDF). Page numbers below refer to that PDF.
-**Code versions:** v0.5 = `53c3b5e` (original). Current = `bc6c848` (`main` after PR #31) plus the bonus fixes for m3, m4 and m5. Those fixes are marked `[BUG FIX] Bonus:` in the code. Replace this with the merge commit once they're merged.
+**Code versions:** v0.5 = `53c3b5e` (original). Current = `9b253aa` (`main` after PR #36 plus the #26 fix). The bonus fixes for m3 to m6 are marked `[BUG FIX] Bonus:` in the code. Replace this with the merge commit once it's merged.
 **Environment for the results below:** Windows, Temurin JDK 21.0.13.1, Maven 3.9.16, JUnit Jupiter 5.14.5, Surefire 3.6.1.
 **Command:** `mvn test "-Dmaven.test.failure.ignore=true"`. For the v0.5 column, the current `src/test` and `pom.xml` were copied onto the v0.5 code.
 
@@ -11,9 +11,9 @@ Source material for the test case documentation. Each block below has the fields
 
 | Run | Total | Passed | Failed | Errors |
 |---|---|---|---|---|
-| v0.5 | 18 | 1 | 16 | 1 |
-| `main` before the bonus fixes (`bc6c848`) | 18 | 15 | 3 | 0 |
-| Current (with bonus fixes) | 18 | 18 | 0 | 0 |
+| v0.5 | 19 | 1 | 17 | 1 |
+| `main` before the bonus fixes (`bc6c848`) | 19 | 15 | 4 | 0 |
+| Current (with bonus fixes, `9b253aa`) | 19 | 19 | 0 | 0 |
 
 ## Defect list
 
@@ -35,6 +35,7 @@ Severity follows the assignment's bug list. Anything not on its Critical or Majo
 | m3 | Score exactly at the 0.75 threshold is flagged | Minor | SPEC-AO-02-01, SPEC-INS-01-01 | TC-18 | Yes (bonus) |
 | m4 | Plain `.txt` file accepted as a reference photo | Minor | SPEC-DEP-02-02, SPEC-ENG-02-01, SPEC-MNT-02-02 | TC-05 | Yes (bonus) |
 | m5 | Second export in the same second overwrites the first ZIP | Minor | SPEC-OCS-UB-01-03, SPEC-OCS-01-01 | TC-17 | Yes (bonus) |
+| m6 | Same student can be accepted twice (#26) | Minor | SPEC-STU-UB-01-01 | TC-19 | Yes (bonus) |
 
 "Indirect" means the SRS has no requirement written for this exact behavior. Say so in the document.
 
@@ -176,12 +177,12 @@ Severity follows the assignment's bug list. Anything not on its Critical or Majo
 ### TC-17 `ZipServiceExportTest.sameSecondExportsPreserveEarlierArchive`
 - **Bug:** m5. **Requirement:** SPEC-OCS-UB-01-03 (p.16): reject attempts to overwrite image evidence in an audit package; SPEC-OCS-01-01: "tamper-evident" package.
 - **Setup:** 1 `FLAGGED` submission.
-- **Steps:** export; log a second flagged submission; export again within the same second to the same folder; re-read the first ZIP.
+- **Steps:** wait for the start of the next second; export; log a second flagged submission; export again to the same folder (both exports fall in the same second); re-read the first ZIP.
 - **Expected:** the first ZIP still contains only log `[1]`.
 - **v0.5 actual:** Fail. `expected: <[1]> but was: <[2]>`. The first ZIP was overwritten. Record 1 is also missing because of C3.
 - **Before the bonus fix (`bc6c848`):** Fail. `expected: <[1]> but was: <[1, 2]>`. Cause: the file name has only 1-second precision and is overwritten without a check.
 - **Current:** Pass. Fix (bonus): when the file name is taken, the export adds `_2`, `_3`, … (e.g. `OCS_Evidence_Export_20261216_140501_2.zip`) and opens the file with `CREATE_NEW`, so an existing package is never replaced.
-- **Notes:** the test retries up to 10 times to get both exports in the same second, and reports Skipped if it never does. It exports CSV-only packages, so its link to SPEC-OCS-UB-01-03 (image evidence) would be exact only if a live image were added.
+- **Notes:** the test waits until a new second starts before the first export, so both exports normally share a file name. It exports CSV-only packages, so its link to SPEC-OCS-UB-01-03 (image evidence) would be exact only if a live image were added.
 
 ### TC-18 `ImageMatchServiceTest.scoreEqualToThresholdIsAccepted`
 - **Bug:** m3. **Requirement:** SPEC-AO-02-01 (p.7): alert when results "fall below the configured threshold"; SPEC-INS-01-01 (p.3): the threshold is what's "required for auto-acceptance".
@@ -191,6 +192,16 @@ Severity follows the assignment's bug list. Anything not on its Critical or Majo
 - **v0.5 actual:** Fail. `expected: <true> but was: <false>`.
 - **Before the bonus fix (`bc6c848`):** Fail (same). Cause: `score > MATCH_THRESHOLD` should be `>=`. In the CLI, a 0.75 score prints `VERIFICATION FLAGGED -> Score below threshold (0.75).`
 - **Current:** Pass. Fix (bonus): `ImageMatchService.isMatchPassed` now uses `score >= MATCH_THRESHOLD`.
+
+### TC-19 `MainIntakeFlowTest.secondSubmissionFromSameStudentIsNotAccepted`
+- **Bug:** m6 (#26). **Requirement:** SPEC-STU-UB-01-01 (p.12): if a Student ID has already been recorded as "Accepted", "flag the incoming exam as a duplicate."
+- **Setup:** student 1002 with a reference image; a matching capture image.
+- **Steps:** run the CLI: `2`, `1002`, the matching image path, then `2`, `1002`, the matching image path again, `5`. Count the `ACCEPTED` submissions for 1002.
+- **Expected:** exactly 1 `ACCEPTED` submission for 1002.
+- **v0.5 actual:** Fail. `The same student was accepted more than once.` Both intakes were logged `ACCEPTED`.
+- **Before the bonus fix (`3640c47`):** Fail (same). Cause: intake has no duplicate check.
+- **Current:** Pass. Fix (bonus): intake calls `DatabaseManager.hasAcceptedSubmission`; if the student is already accepted, the new exam is logged `FLAGGED` with reason "Duplicate submission: student already accepted" and the console shows `DUPLICATE FLAGGED`.
+- **Notes:** v0.5 has no exam-session concept, so any earlier accepted submission in `icu.db` counts. Deleting `icu.db` starts a new session.
 
 ## Bugs hidden by other bugs on v0.5
 
@@ -202,7 +213,6 @@ Severity follows the assignment's bug list. Anything not on its Critical or Majo
 
 | Item | Requirement | Status |
 |---|---|---|
-| #26 Same student can be accepted twice | SPEC-STU-UB-01-01 (p.12), exact match | Real defect, no test yet. Add a test if time allows, or list it as "found, not tested". |
 | #23 A comma inside a CSV field breaks the record | SPEC-MNT-02-01 / 02-02 | No test. |
 | #25 Re-importing keeps stale photos | SPEC-DEP-02-01 | No test. |
 | #18 Any answer other than `y` declines the override | SPEC-USE-01-02 (weak) | Not a defect. |
