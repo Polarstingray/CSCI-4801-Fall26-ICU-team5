@@ -110,7 +110,7 @@ class MainIntakeFlowTest {
                 "The skipped roster row was not reported.\nConsole output:\n" + console);
     }
 
-    // Major: Duplicate Submission Issue (#26, SPEC-STU-UB-01-01)
+    // Minor: Duplicate Submission Issue (#26, SPEC-STU-UB-01-01)
     @Test
     void secondSubmissionFromSameStudentIsNotAccepted() {
         String capture = matchingCapture.toString();

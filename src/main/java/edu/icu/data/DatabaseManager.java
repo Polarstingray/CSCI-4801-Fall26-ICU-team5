@@ -177,6 +177,25 @@ public class DatabaseManager {
         return -1;
     }
 
+    // Added with the duplicate submission fix (#26): true if the student already has an accepted submission.
+    public boolean hasAcceptedSubmission(String studentId) {
+        String sql = """
+            SELECT 1 FROM submissions
+            WHERE student_id = ? AND status IN ('ACCEPTED', 'ACCEPTED_WITH_OVERRIDE')
+            LIMIT 1;
+            """;
+
+        try (Connection conn = DriverManager.getConnection(dbUrl);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, studentId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error checking for an accepted submission: " + e.getMessage(), e);
+        }
+    }
+
     public List<Submission> getAllSubmissions() {
         List<Submission> list = new ArrayList<>();
         String sql = "SELECT id, student_id, status, match_score, override_reason, live_image_path, timestamp FROM submissions ORDER BY id ASC;";
