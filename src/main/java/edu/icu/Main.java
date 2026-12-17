@@ -99,6 +99,18 @@ public class Main {
             }
         }
 
+        // [BUG FIX] Bonus: Duplicate Submission Issue (#26)
+        // Problem: there was no duplicate check, so the same student could be logged as ACCEPTED
+        // more than once (SPEC-STU-UB-01-01).
+        // Fix: if the student already has an accepted submission, flag the incoming exam as a duplicate.
+        if (db.hasAcceptedSubmission(selectedStudent.getStudentId())) {
+            int logId = db.logSubmission(selectedStudent.getStudentId(), "FLAGGED", 0.0,
+                    "Duplicate submission: student already accepted", null);
+            System.out.println("DUPLICATE FLAGGED -> Student " + selectedStudent.getStudentId()
+                    + " already has an accepted submission. Logged for OCS review (Log #" + logId + ").");
+            return;
+        }
+
         System.out.println("Stored Reference Image: " +
                 (selectedStudent.getRefImagePath().isEmpty() ? "[NONE]" : selectedStudent.getRefImagePath()));
         System.out.print("Enter path to live capture image file (or press Enter to skip image): ");
